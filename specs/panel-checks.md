@@ -35,7 +35,7 @@ The checks are run by the maintainer, who looks at the panel and cuts its power,
 | [V20](#v20-what-the-panel-keeps-for-a-files-identity) | What the panel keeps for a file's identity | 03-transfer-identity, M9 | 2026-12-06 (integration, in part) |
 | [V21](#v21-a-nonce-the-panel-ignores) | A nonce the panel ignores | 03-transfer-identity, M9 | Not run |
 | [V22](#v22-a-new-identity-for-a-damaged-file) | A new identity for a damaged file | 03-transfer-identity, M9 | 2026-12-06 (integration) |
-| [V23](#v23-stopping-a-transfer-at-status-3) | Stopping a transfer at status 3 | 03-transfer-identity, M10 | — |
+| [V23](#v23-stopping-a-transfer-at-status-3) | Stopping a transfer at status 3 | 03-transfer-identity, M10 | 2026-12-06 (integration) |
 
 The sections of V1–V12 cite the 01-base documents as "spec §n" and "plan §n". Those of V13–V18 cite the [02-fixes plan](02-fixes/plan.md), and those of V19 and later the [03-transfer-identity plan](03-transfer-identity/plan.md), the [2026-12-05 analysis](analysis/2026-12-05-frozen-gif-after-reupload.md), whose files are A, A' and B, and the [2026-12-06 analysis](analysis/2026-12-06-windows-after-a-known-file.md), which has the other files.
 
@@ -206,3 +206,9 @@ The sections of V1–V12 cite the 01-base documents as "spec §n" and "plan §n"
 
 - **Question**: the integration now ends a transfer at the first window the panel acknowledges with `3` (03-transfer-identity plan §3.1). A two-window GIF sent twice by `play_media` sends only its first window the second time: does it play its whole loop? The same through the restore after a reconnection (`Disconnect`, then `Auto reconnect`). Right after each, does a new GIF go through with all its windows and play, does a simple command get its ACK, and does the debug log show no stray frame (`Ignored`, `Discarded stale frame`)? And a GIF of three or more windows, sent twice.
 - **Why**: D24. Whether the panel accepts a transfer that ends after its `3`, or waits for windows that never come.
+- **Outcome** (2026-12-06, through the integration and the ESPHome proxy, with the build deployed by `scripts/deploy.sh`): **the panel accepts it**, and every GIF played its whole loop.
+  - X3, a two-window variant of B the panel had never had, got `1` then `3`. Sent again, its first window got `3` and the transfer ended there, in 5.2 s instead of 7.3.
+  - Right after, a brightness command got its ACK in 140 ms. X4, another new GIF, went whole, with `1` then `3`.
+  - `Disconnect`, then `Auto reconnect`: the restore sent X4's first window, got `3`, and ended the transfer. The firmware read that follows got its reply 0.1 s later.
+  - T, a three-window GIF of 33 KB (the frames of B, then those of G), went whole the first time: `1`, `1`, `3`, in 14.1 s. The second time it ended at its first window, in 5.3 s, and played every frame, those of the two windows not sent included.
+  - The debug log had no warning, and no ignored or stale frame.

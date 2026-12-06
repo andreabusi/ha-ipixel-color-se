@@ -95,7 +95,7 @@ Pick an image from the Media browser, or use `media_player.play_media` in an aut
 - **Transparent areas** become black.
 - **Play** shows the last image again. **Stop** shows the clock.
 
-Sending an image takes about 5 seconds per 12 KB after it's scaled to the display: small images take about a second, and a 60 KB GIF about 25 seconds. Commands sent in the meantime run as soon as it's done.
+Sending an image takes about 5 seconds per 12 KB after it's scaled to the display: small images take about a second, and a 60 KB GIF about 25 seconds. An image the display already has, usually the one it was showing, comes back after its first 12 KB, in about 5 seconds. Commands sent in the meantime run as soon as it's done.
 
 Only the source of the last image is remembered, and the image is read again when it needs to be shown. If it can't be read any more when the display comes back, for example because a temporary URL expired, the display shows the clock and Mode changes to `clock`.
 
@@ -168,7 +168,7 @@ Brightness, the clock and images all turn the screen back on, and Power follows.
 
 Home Assistant stays connected to the display. If the connection drops, usually because the display lost power, it connects again within a few seconds of the display coming back. After a failed attempt it waits 30 seconds.
 
-Every new connection, including the first after Home Assistant starts, puts the display back as it was: time and date, orientation, brightness, and then the screen off if it was off, or the last clock or image. A GIF is sent again each time, so it can take a while to reappear. Until then the display may show its own built-in animations. If putting it back fails while the display stays connected, it's tried again after 15 seconds, and otherwise before the next command.
+Every new connection, including the first after Home Assistant starts, puts the display back as it was: time and date, orientation, brightness, and then the screen off if it was off, or the last clock or image. A GIF is sent again each time: if the display still has it, it's back in about 5 seconds, otherwise it can take a while. Until then the display may show its own built-in animations. If putting it back fails while the display stays connected, it's tried again after 15 seconds, and otherwise before the next command.
 
 - **Auto reconnect** off: Home Assistant doesn't connect by itself. Any command sent to the display connects again.
 - **Disconnect** closes the connection and turns off Auto reconnect, so you can use the phone app. To give the display back to Home Assistant, turn on Auto reconnect or send it a command.
