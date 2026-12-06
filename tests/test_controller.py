@@ -1218,6 +1218,55 @@ async def test_large_images_go_in_windows(
     assert mock_panel.shown.n_frames == 20
 
 
+async def test_a_gif_sent_again_keeps_playing(
+    hass: HomeAssistant,
+    config_dir: Path,
+    mock_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """The panel has the file: its first window is enough, the rest would freeze it.
+
+    Check V19, D24. Another GIF after it goes whole.
+    """
+    (config_dir / "www" / "noise.gif").write_bytes(noise_gif(20))
+    (config_dir / "www" / "other.gif").write_bytes(noise_gif(21))
+    controller = await start(hass, mock_config_entry)
+    await controller.async_play_media("/local/noise.gif")
+    mock_panel.writes.clear()
+
+    await controller.async_play_media("/local/noise.gif")
+
+    assert mock_panel.commands == ["gif"]
+    assert not mock_panel.frozen
+    assert mock_panel.shown.n_frames == 20
+    assert hass.states.get(PLAYER).state == "playing"
+
+    mock_panel.writes.clear()
+    await controller.async_play_media("/local/other.gif")
+
+    assert mock_panel.commands[0] == "gif"
+    assert set(mock_panel.commands[1:]) == {"gif, continued"}
+    assert mock_panel.shown.n_frames == 21
+
+
+async def test_the_restore_sends_the_first_window_of_a_known_gif(
+    hass: HomeAssistant,
+    config_dir: Path,
+    mock_panel: FakePanel,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """After a reconnection the panel still has the GIF: it isn't frozen (check V19)."""
+    (config_dir / "www" / "noise.gif").write_bytes(noise_gif(20))
+    controller = await start(hass, mock_config_entry)
+    await controller.async_play_media("/local/noise.gif")
+
+    await reconnect(hass, mock_panel)
+
+    assert mock_panel.commands == ["set_time", "orientation 0", "gif", FIRMWARE]
+    assert not mock_panel.frozen
+    assert mock_panel.shown.n_frames == 20
+
+
 async def test_show_image_without_one(
     hass: HomeAssistant, mock_panel: FakePanel, mock_config_entry: MockConfigEntry
 ) -> None:

@@ -203,10 +203,16 @@ class IPixelConnection:
 
         For each window, the time spent writing and then waiting for its ACK,
         which can arrive before the writes return (check V9).
+
+        A transfer ends at the first window the panel acknowledges with
+        status 3. Before the last window, that means the panel already has
+        the file: it plays it from the start, and windows written after that
+        3 stop the GIF on the frame it's showing (check V19, D24).
         """
         _LOGGER.debug("Sending %s to %s", plan.name, self._address)
         started = monotonic()
         status: int | None = None
+        sent = len(plan.windows)
         for number, window in enumerate(plan.windows, 1):
             self._discard_stale(frames)
             window_started = monotonic()
@@ -228,6 +234,16 @@ class IPixelConnection:
                     status,
                     monotonic() - written,
                 )
+                if status == ACK_DONE and number < len(plan.windows):
+                    sent = number
+                    _LOGGER.debug(
+                        "%s already has this %s: skipping %d of its %d windows",
+                        self._address,
+                        plan.name,
+                        len(plan.windows) - number,
+                        len(plan.windows),
+                    )
+                    break
         if plan.final_ack and status != ACK_DONE:
             waiting = monotonic()
             await self._async_wait_ack(frames, plan, plan.windows[-1].data, done=True)
@@ -242,10 +258,11 @@ class IPixelConnection:
             response = await self._async_wait_response(frames, plan.name)
         if plan.final_ack:
             _LOGGER.debug(
-                "Sent %s to %s: %d bytes in %d windows, %.1f s",
+                "Sent %s to %s: %d bytes in %d of %d windows, %.1f s",
                 plan.name,
                 self._address,
-                sum(len(window.data) for window in plan.windows),
+                sum(len(window.data) for window in plan.windows[:sent]),
+                sent,
                 len(plan.windows),
                 monotonic() - started,
             )

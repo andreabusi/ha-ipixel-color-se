@@ -248,15 +248,31 @@ async def test_transfer_rejected_twice_fails(
     assert mock_panel.writes == [FIRST, NEXT, FIRST, NEXT]
 
 
-async def test_every_window_goes_when_each_ends_the_transfer(
-    connection: IPixelConnection, mock_panel: FakePanel
+async def test_a_transfer_ends_at_the_first_status_3(
+    connection: IPixelConnection,
+    mock_panel: FakePanel,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A file the panel already has gets status 3 for every window (check V17)."""
+    """A file the panel already has gets 3 at its first window: the rest stays.
+
+    Windows written after that 3 would freeze the GIF (check V19, D24). The
+    connection is ready for the next command.
+    """
+    caplog.set_level(logging.DEBUG)
     mock_panel.responder = lambda data: [ack(data, 3)]
 
     await connection.async_send(plan(FIRST, NEXT, final_ack=True))
 
-    assert mock_panel.writes == [FIRST, NEXT]
+    assert mock_panel.writes == [FIRST]
+    assert (
+        "AA:BB:CC:DD:EE:FF already has this test: skipping 1 of its 2 windows"
+        in caplog.text
+    )
+    assert "Sent test to AA:BB:CC:DD:EE:FF: 6 bytes in 1 of 2 windows" in caplog.text
+
+    mock_panel.responder = mock_panel.answer
+    await connection.async_send(plan(BRIGHTNESS))
+    assert mock_panel.commands[-1] == "brightness 70"
 
 
 async def test_transfer_timings_are_logged(
@@ -275,7 +291,7 @@ async def test_transfer_timings_are_logged(
     assert "Window 2/2 of test" in caplog.text
     assert "ACK 1" in caplog.text
     assert "End of test acknowledged by AA:BB:CC:DD:EE:FF" in caplog.text
-    assert "Sent test to AA:BB:CC:DD:EE:FF: 12 bytes in 2 windows" in caplog.text
+    assert "Sent test to AA:BB:CC:DD:EE:FF: 12 bytes in 2 of 2 windows" in caplog.text
 
     caplog.clear()
     mock_panel.responder = mock_panel.answer

@@ -168,8 +168,9 @@ class FakePanel:
     set_time gets the info frame, the firmware read the firmware frame
     (check V14), every other command an ACK. An image
     window gets an ACK with status 1, or 3 for the last one, and the panel
-    then shows the image. Tests change responder, info_frame, rejecting or
-    the error attributes to simulate failures.
+    then shows the image. A file it already has gets 3 at every window, and
+    windows sent after that 3 freeze it (check V19). Tests change responder,
+    info_frame, rejecting or the error attributes to simulate failures.
 
     chunks are the BLE writes, writes the commands and windows they make up.
 
@@ -200,8 +201,21 @@ class FakePanel:
         self.writes: list[bytes] = []
         self.image: bytes | None = None
         """The image shown: the GIF or PNG the last transfer carried."""
+        self.known: bytes | None = None
+        """The identity of the last file taken: the size and CRC32 in its headers.
+
+        A transfer with that identity gets status 3 at every window, and the
+        panel plays the file it has from the start (checks V17 and V19). It
+        survives a power cut. The real panel sometimes remembers an older
+        file too (check V20); this one doesn't.
+        """
+        self.frozen = False
+        """Whether the GIF shown stopped on a frame: windows came after the
+        panel answered 3 to a window that wasn't the last (check V19)."""
         self._pending = bytearray()
         self._transfer = bytearray()
+        self._stored: bytes | None = None
+        self._recognized = False
         self.connect_attempts = 0
         self.clients: list[FakeBleakClient] = []
         self.responder: Callable[[bytes], list[bytes]] = self.answer
@@ -259,8 +273,11 @@ class FakePanel:
         match name:
             case "power":
                 self.screen_on = bool(data[4])
-            case "brightness" | "orientation" | "clock":
+            case "brightness" | "orientation":
                 self.screen_on = True
+            case "clock":
+                self.screen_on = True
+                self.frozen = False
         return [ack(data)]
 
     def receive_window(self, window: bytes) -> int:
@@ -268,17 +285,31 @@ class FakePanel:
 
         The header carries the size of the whole image: the window that
         completes it gets status 3, and the panel shows the image, unless it
-        rejects the transfer with status 0.
+        rejects the transfer with status 0. A file the panel already has gets
+        3 at its first window, and plays from the start; any window after
+        that gets 3 too, and freezes it.
         """
+        identity = window[5:13]
         if window[4] != _CONTINUED:
             self._transfer = bytearray()
+            self._recognized = identity == self.known
+            if self._recognized:
+                self.image = self._stored
+                self.screen_on = True
+                self.frozen = False
+                return 3
+        elif self._recognized:
+            self.frozen = True
+            return 3
         self._transfer += window[_WINDOW_HEADER:]
         if len(self._transfer) < int.from_bytes(window[5:9], "little"):
             return 1
         if self._rejects(describe(window).removesuffix(", continued")):
             return 0
-        self.image = bytes(self._transfer)
+        self.image = self._stored = bytes(self._transfer)
+        self.known = identity
         self.screen_on = True
+        self.frozen = False
         return 3
 
     def _rejects(self, name: str) -> bool:
@@ -328,9 +359,13 @@ class FakePanel:
             client.drop()
 
     def power_on(self) -> None:
-        """Get power back: the screen boots on, and the panel advertises."""
+        """Get power back: the screen boots on, and the panel advertises.
+
+        It shows its built-in GIFs, and still knows the last file it took.
+        """
         self.powered = True
         self.screen_on = True
+        self.frozen = False
         self.advertise()
 
     def last_service_info(
