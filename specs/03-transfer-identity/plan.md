@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress |
+| **Status** | Done |
 | **Date** | 2026-12-06 |
 | **Input** | The [2026-12-05](../analysis/2026-12-05-frozen-gif-after-reupload.md) and [2026-12-06](../analysis/2026-12-06-windows-after-a-known-file.md) analyses, the [01-base plan](../01-base/plan.md) §4.3 and §8, the [02-fixes plan](../02-fixes/plan.md), checks V10, V11, V13, V14, V17 and V19–V22 |
 
@@ -163,7 +163,7 @@ The outcomes of the panel checks are in [panel-checks.md](../panel-checks.md).
 | Milestone | Date | Outcome |
 |---|---|---|
 | **M9** | 2026-12-06 | V19, V22 and part of V20 ran through the integration and the ESPHome proxy, and V21 didn't run. A re-send of a multi-window GIF the panel has freezes it every time, and nothing is damaged. H1 and H2 are dropped. The trigger is confirmed, and narrowed to the windows written after a `3`. D24 replaces D20, and V23 checks it in M10. |
-| **M10** | | |
+| **M10** | 2026-12-06 | `IPixelConnection` ends a transfer at the first window acknowledged with `3` (D24), and the fake panel remembers the last file it took and reports a frozen GIF. **V23**, through the integration and the ESPHome proxy: a GIF sent again by `play_media`, one sent again by the restore, and a three-window GIF ended at their first window and played their whole loop, and the next command and transfer worked. **Release**: the README gives the time of a GIF the display already has, and `v0.2.1` runs from HACS. |
 
 ---
 

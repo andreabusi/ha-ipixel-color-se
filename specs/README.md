@@ -20,7 +20,7 @@ specs/
 |---|---|---|---|---|
 | 01-base | [spec](01-base/spec.md), [plan](01-base/plan.md) | Setup, connection and reconnection, power, brightness, orientation, clock, image player, diagnostics | Done | `v0.1.0` |
 | 02-fixes | [plan](02-fixes/plan.md) | Rejected commands, transfer timeouts and write size, restore retry, firmware version, product id, password flag, discovery by manufacturer data | Done | `v0.2.0` |
-| 03-transfer-identity | [plan](03-transfer-identity/plan.md) | A transfer ends when the panel says it already has the file, after GIFs froze when sent again | In progress | `v0.2.1` (planned) |
+| 03-transfer-identity | [plan](03-transfer-identity/plan.md) | A transfer ends when the panel says it already has the file, after GIFs froze when sent again | Done | `v0.2.1` |
 
 ## Analyses
 
