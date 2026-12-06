@@ -20,18 +20,21 @@ specs/
 |---|---|---|---|---|
 | 01-base | [spec](01-base/spec.md), [plan](01-base/plan.md) | Setup, connection and reconnection, power, brightness, orientation, clock, image player, diagnostics | Done | `v0.1.0` |
 | 02-fixes | [plan](02-fixes/plan.md) | Rejected commands, transfer timeouts and write size, restore retry, firmware version, product id, password flag, discovery by manufacturer data | Done | `v0.2.0` |
+| 03-transfer-identity | [plan](03-transfer-identity/plan.md) | A transfer ends when the panel says it already has the file, after GIFs froze when sent again | In progress | `v0.2.1` (planned) |
 
 ## Analyses
 
 | Date | Document | Subject |
 |---|---|---|
 | 2026-11-11 | [Comparison with ha-ble-led-pixel-display](analysis/2026-11-11-ble-led-pixel-comparison.md) | Features and protocol knowledge of another integration for the same panels, with candidate fixes (C1–C9) and features (N1–N18) |
+| 2026-12-05 | [Frozen GIF after an identical re-upload](analysis/2026-12-05-frozen-gif-after-reupload.md) | A GIF that stops at one frame since it was sent twice on a reconnection: the timeline, the tests on the panel, and what the panel keeps for a file's identity (H1, H2) |
+| 2026-12-06 | [A GIF frozen by the windows after a known file](analysis/2026-12-06-windows-after-a-known-file.md) | The panel checks V19, V20 and V22: a GIF sent again freezes because of the windows written after the panel's `3`, and nothing is damaged (H3) |
 
 ## Registers
 
 | Document | Content |
 |---|---|
-| [panel-checks.md](panel-checks.md) | Questions that only the real panel can answer, with their outcomes (V1–V18) |
+| [panel-checks.md](panel-checks.md) | Questions that only the real panel can answer, with their outcomes (V1–V23) |
 
 ## Rules
 
@@ -50,12 +53,12 @@ specs/
    |---|---|---|---|
    | F*n* | Functional requirement, with sub-requirements such as F9.4 | spec | F11 |
    | T*n* | Cross-cutting requirement | spec | T9 |
-   | D*n* | Decision | spec, or the plan of a unit without one | D19 |
+   | D*n* | Decision | spec, or the plan of a unit without one | D24 |
    | P*n* | Problem of the reference integration | 01-base spec | P10 |
-   | M*n* | Milestone | plan | M8 |
-   | V*n* | Panel check | panel-checks.md | V18 |
+   | M*n* | Milestone | plan | M10 |
+   | V*n* | Panel check | panel-checks.md | V23 |
 
-   The IDs of an analysis (for example C1 and N1 in the 2026-11-11 comparison) belong to that analysis only. A plan that takes one up cites the analysis.
+   The IDs of an analysis (for example C1 and N1 in the 2026-11-11 comparison, or H1 in the 2026-12-05 analysis) belong to that analysis only. A plan that takes one up cites the analysis.
 5. **Analyses** go in `analysis/`, named `YYYY-MM-DD-topic.md`: research, comparisons, findings. They're snapshots that aren't updated after they're written, and they don't decide anything: a spec or a plan takes up what's useful and makes the decision.
 6. **Panel checks.** A question that only the real panel can answer gets a V ID in `panel-checks.md`, with its question, its reason, its unit and, once it's run, its outcome. Specs and plans cite checks by ID.
 7. **Language.** Everything is in English, like the code. Entity names and UI strings are written as they appear in HA.

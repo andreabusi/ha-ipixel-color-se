@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Updated** | 2026-11-15 |
-| **Next ID** | V19 |
+| **Updated** | 2026-12-06 |
+| **Next ID** | V24 |
 
 Questions that only the real panel can answer, and what it answered. Each check belongs to a unit, whose spec and plan cite it by ID. IDs are global and never reused (see the [rules](README.md#rules)).
 
@@ -31,8 +31,13 @@ The checks are run by the maintainer, who looks at the panel and cuts its power,
 | [V16](#v16-advertisement-layout) | Advertisement layout | 02-fixes, M7 | 2026-11-15 (USB adapter) |
 | [V17](#v17-ack-timings-of-a-transfer) | ACK timings of a transfer | 02-fixes, M6 | 2026-11-15 |
 | [V18](#v18-write-size) | Write size | 02-fixes, M8 | 2026-11-15 (USB adapter) |
+| [V19](#v19-identical-re-upload-of-the-file-shown) | Identical re-upload of the file shown | 03-transfer-identity, M9 | 2026-12-06 (integration) |
+| [V20](#v20-what-the-panel-keeps-for-a-files-identity) | What the panel keeps for a file's identity | 03-transfer-identity, M9 | 2026-12-06 (integration, in part) |
+| [V21](#v21-a-nonce-the-panel-ignores) | A nonce the panel ignores | 03-transfer-identity, M9 | Not run |
+| [V22](#v22-a-new-identity-for-a-damaged-file) | A new identity for a damaged file | 03-transfer-identity, M9 | 2026-12-06 (integration) |
+| [V23](#v23-stopping-a-transfer-at-status-3) | Stopping a transfer at status 3 | 03-transfer-identity, M10 | — |
 
-The sections of V1–V12 cite the 01-base documents as "spec §n" and "plan §n". Those of V13 and later cite the [02-fixes plan](02-fixes/plan.md).
+The sections of V1–V12 cite the 01-base documents as "spec §n" and "plan §n". Those of V13–V18 cite the [02-fixes plan](02-fixes/plan.md), and those of V19 and later the [03-transfer-identity plan](03-transfer-identity/plan.md), the [2026-12-05 analysis](analysis/2026-12-05-frozen-gif-after-reupload.md), whose files are A, A' and B, and the [2026-12-06 analysis](analysis/2026-12-06-windows-after-a-known-file.md), which has the other files.
 
 ## Checks
 
@@ -163,3 +168,41 @@ The sections of V1–V12 cite the 01-base documents as "spec §n" and "plan §n"
   - bleak reports `mtu_size` 23 and a `max_write_without_response_size` of 20 for the write characteristic, so on BlueZ neither gives the real limit.
   - Writes of 509 bytes, with response, work anyway. The 58 KB GIF took 20.0 s, against 23.5 and 24.9 s with 244-byte writes, and a 12 KB window took 4.1–4.6 s instead of 4.7–5.4 s. Every transfer succeeded.
 - **Outcome through the ESPHome proxy**: not run (02-fixes D18). Without it the writes stay at 244 bytes.
+
+### V19: Identical re-upload of the file shown
+
+- **Question**: does sending the GIF the panel is showing again, identical, damage what the panel keeps for it? Each trial uses a GIF the panel has never had: A with its last frame's delay changed again, which gives a new identity with the content that froze. It's sent once and watched for two whole loops. Then it's sent again as in the incident, on a new connection: `set_time`, orientation, brightness, the GIF and the firmware read, as the restore does, then the GIF again at once. Does it still play its whole loop? The incident's sequence is tried at least five times, because it may not happen every time. If it freezes, the restore's sequence alone (one re-upload) is tried five times too, to tell which of the two transfers is needed. If it never freezes, the GIF twice in a row on one connection (V17's case). Every window's ACK status is logged.
+- **Why**: the analysis §6. The re-upload is the probable cause, not proven. With unique identities (03-transfer-identity plan §3.1) it no longer happens: this check says whether that removes the cause, or only lets a new transfer recover from it.
+- **Outcome** (2026-12-06, through the integration and the ESPHome proxy, from its debug log; the [2026-12-06 analysis](analysis/2026-12-06-windows-after-a-known-file.md) has the details). The local adapter didn't hear the panel, so no probe could run.
+  - **Yes, every time, but nothing is damaged.** Every re-send of a two-window GIF the panel had got `3` at both windows and froze it: 7 times out of 7, six through `play_media` and one through the restore after a reconnection (`Disconnect`, then `Auto reconnect`). One re-send is enough: the incident's two aren't needed.
+  - When the panel answers `3` to the first window, it plays the file again from frame 0. When the second window ends, the GIF stops on the frame it has reached: frame 7–8 with 250 ms frames, frame 0–1 with 1 s frames, after the same 1.9–2.05 s, for files with the same frame data. So the frame depends on how long the extra window takes, not on the file.
+  - A one-window GIF sent twice kept playing.
+  - The procedure of the question (probes, new connections, five trials of each sequence) wasn't followed. Each case was tried once or twice, and the outcome never varied.
+
+### V20: What the panel keeps for a file's identity
+
+- **Question**: does the panel recognize a file by the size and CRC32 in its headers, and reuse what it keeps for it? A GIF Y the panel has never had is sent twice: does every window of the second transfer get `3`, as in V17? Then another GIF, then Y again. Then, after a power cut, Y again. Which statuses does each window get, and what does the panel show each time? And A as it is today: does every window get `3`, while it stops at frame 8?
+- **Why**: the analysis §5, H1 and H2: whether the panel keeps something for an identity, and whether it survives another file and a power cut.
+- **Outcome**, in part (2026-12-06, through the integration):
+  - **The panel recognizes a file by the size and CRC32 in its headers.** A file it has gets `3` at every window, as in V17, and a file with one byte changed is a new one: `1`, then `3`.
+  - **It keeps nothing damaged**: H1 and H2 are dropped (V19). A, which stopped at frame 8 on 2026-12-05, got `1` then `3` and played its whole loop, and so did G, another GIF that had frozen the same way.
+  - **What it remembers is irregular.** It forgot G after one other two-window file, C, but remembered G after G' (same size, one byte different), and on 2026-12-05 A after B. A day and four other files later it had forgotten A and G.
+  - **It keeps a file across a power cut**: on 2026-12-05 the restore after a power cut sent A, which got the same treatment as before.
+  - Not run: Y twice, another file and Y again, then a power cut and Y, with every status logged.
+
+### V21: A nonce the panel ignores
+
+- **Question**: which change makes a file a new one for the panel without any visible effect? On B: a comment extension before the trailer, the same before the first frame, and an application extension with our own identifier before the first frame. On a PNG: a `tEXt` chunk before `IEND`. Each must play like the original, with the same frames, timings and loop, and get the ACKs of a new file: `1` and then `3`, not `3` at every window. A delay 10 ms longer on the last frame is already known to work (A', analysis §3).
+- **Why**: the form of the nonce (03-transfer-identity plan §3.2).
+- **Outcome**: not run. The local adapter didn't hear the panel, and after V19 the plan dropped the nonce (D24 replaces D20).
+
+### V22: A new identity for a damaged file
+
+- **Question**: with the nonce that V21 chooses, does A play its whole loop, while A itself still stops at frame 8?
+- **Why**: A' already suggested it, with a delay instead of a nonce. The fix must also recover a file that the panel already keeps damaged.
+- **Outcome** (2026-12-06, through the integration): G', which is G with its last frame 10 ms longer, got `1` then `3` and played its whole loop. G, sent right after, got `3` at both windows and stopped as before. So a new identity plays, but there was nothing to recover: G stopped because of how it was sent (V19), and it played too once the panel had forgotten it.
+
+### V23: Stopping a transfer at status 3
+
+- **Question**: the integration now ends a transfer at the first window the panel acknowledges with `3` (03-transfer-identity plan §3.1). A two-window GIF sent twice by `play_media` sends only its first window the second time: does it play its whole loop? The same through the restore after a reconnection (`Disconnect`, then `Auto reconnect`). Right after each, does a new GIF go through with all its windows and play, does a simple command get its ACK, and does the debug log show no stray frame (`Ignored`, `Discarded stale frame`)? And a GIF of three or more windows, sent twice.
+- **Why**: D24. Whether the panel accepts a transfer that ends after its `3`, or waits for windows that never come.
